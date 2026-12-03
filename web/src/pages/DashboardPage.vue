@@ -29,6 +29,8 @@ const todayStats = computed(() => data.value?.today_stats);
 const yday = computed(() => data.value?.profit.yesterday_row);
 const avg = computed(() => data.value?.avg);
 const redeemN = computed(() => data.value?.today_detail.redeem.length ?? 0);
+const holdings = computed(() => data.value?.holdings ?? null);
+const priceNote = computed(() => (holdings.value?.price_from === "avg" ? "5 日均价" : "10 币档卖币价"));
 
 const month = computed(() => {
   const key = today.value.slice(0, 7);
@@ -78,7 +80,7 @@ const bookSub = computed(() => (live.value ? `${live.value.ts.slice(11, 16)} 扫
 <template>
   <error-state v-if="!data && overview.error" :text="overview.error" @retry="overview.pull()" />
   <div v-else-if="!data" class="grid">
-    <n-skeleton v-for="i in 4" :key="i" height="96px" :sharp="false" />
+    <n-skeleton v-for="i in 5" :key="i" height="96px" :sharp="false" />
   </div>
   <template v-else>
     <div class="grid">
@@ -104,6 +106,17 @@ const bookSub = computed(() => (live.value ? `${live.value.ts.slice(11, 16)} 扫
       <kpi-card label="账户余额">
         {{ live ? fmt(live.money) : "—" }}
         <template #hint>积分 · 交易币 {{ live ? fmt(live.coin) : "—" }}</template>
+      </kpi-card>
+      <kpi-card label="积分总额">
+        <money :value="holdings?.total ?? null" />
+        <template #hint>
+          <template v-if="holdings?.price != null">
+            积分 {{ fmt(holdings.points) }}（在售 {{ fmt(holdings.listed_points) }}）
+            · 币 {{ fmt(holdings.coins) }}（在售 {{ fmt(holdings.listed_coins) }}）× {{ fmt(holdings.price, 1) }}
+            {{ priceNote }}
+          </template>
+          <template v-else>等第一轮扫描</template>
+        </template>
       </kpi-card>
     </div>
 
@@ -152,7 +165,7 @@ const bookSub = computed(() => (live.value ? `${live.value.ts.slice(11, 16)} 扫
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .mid { display: grid; grid-template-columns: 1.05fr 0.95fr 1.15fr; gap: 12px; }
 .lower { grid-template-columns: 1.4fr 1fr; }
 

@@ -20,7 +20,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from db import load_avg_latest, load_day_detail, load_dotenv, load_market_latest, load_profit
+from db import (
+    load_avg_latest,
+    load_day_detail,
+    load_dotenv,
+    load_market_latest,
+    load_open_exposure,
+    load_profit,
+)
 from jifen import (
     FRONT_DEPTH,
     LIST_COINS,
@@ -192,6 +199,41 @@ class BotState:
 bot = BotState()
 
 
+def holdings_payload(market: Optional[dict]) -> Optional[dict]:
+    """积分总额 = 钱包积分 + 在售积分 +（钱包币 + 在售币）× 当前币价。
+
+    当前币价用 10 币档卖交易币盘口第一价；这一档没有盘时用 5 日均价。
+    """
+    if not market or market.get("money") is None:
+        return None
+    book = (market.get("coins_book") or {}).get(str(LIST_COINS)) or {}
+    price = book.get("best")
+    price_from = "book"
+    if price is None and market.get("coin_avg") is not None:
+        price = market.get("coin_avg")
+        price_from = "avg"
+    exposure = load_open_exposure()
+    money = int(market["money"])
+    coin = int(market.get("coin") or 0)
+    listed_points = int(exposure["listed_points"])
+    listed_coins = int(exposure["listed_coins"])
+    points = money + listed_points
+    coins = coin + listed_coins
+    coin_value = int(round(coins * float(price))) if price is not None else None
+    return {
+        "total": points + coin_value if coin_value is not None else None,
+        "money": money,
+        "coin": coin,
+        "listed_points": listed_points,
+        "listed_coins": listed_coins,
+        "points": points,
+        "coins": coins,
+        "price": float(price) if price is not None else None,
+        "price_from": price_from if price is not None else None,
+        "coin_value": coin_value,
+    }
+
+
 @app.on_event("startup")
 def autostart() -> None:
     if BOT_AUTOSTART:
@@ -225,6 +267,7 @@ def overview() -> dict:
     if not isinstance(today_row, dict):
         today_row = {}
     detail = load_day_detail(today_key)
+    market = load_market_latest()
     return {
         "today": today_key,
         "avg": avg,
@@ -242,7 +285,8 @@ def overview() -> dict:
             "yesterday_row": yday,
             "days": days,
         },
-        "market": load_market_latest(),
+        "market": market,
+        "holdings": holdings_payload(market),
         "bot": {
             "running": bot.running(),
             "started_at": bot.started_at.isoformat() if bot.started_at else None,

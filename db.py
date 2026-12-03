@@ -608,6 +608,32 @@ def save_listing_submit(row: dict) -> None:
         conn.close()
 
 
+def load_open_exposure() -> dict:
+    """在售里锁住的积分面额、交易币数量。钱包余额不含这些。"""
+    out = {"listed_points": 0, "listed_coins": 0}
+    conn = _connect()
+    if conn is None:
+        return out
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT kind, COALESCE(SUM(coins), 0) AS coins, "
+                "COALESCE(SUM(points), 0) AS points "
+                "FROM listing_track WHERE status = 'open' "
+                "AND kind IN ('sell_points', 'sell_coin') GROUP BY kind"
+            )
+            for row in cur.fetchall() or []:
+                if row["kind"] == "sell_points":
+                    out["listed_points"] = int(row["points"] or 0)
+                elif row["kind"] == "sell_coin":
+                    out["listed_coins"] = int(row["coins"] or 0)
+    except Exception as exc:
+        _warn(f"读在售挂单失败（{exc}）")
+    finally:
+        conn.close()
+    return out
+
+
 def load_market_latest() -> Optional[dict]:
     """最近一轮盘口快照，控制台展示实盘用。"""
     conn = _connect()

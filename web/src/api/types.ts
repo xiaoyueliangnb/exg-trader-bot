@@ -93,6 +93,19 @@ export interface MarketSnapshot {
   quote: { coins: number; low_unit: number; high_unit: number; profit: number } | null;
 }
 
+export interface Holdings {
+  total: number | null;
+  money: number;
+  coin: number;
+  listed_points: number;
+  listed_coins: number;
+  points: number;
+  coins: number;
+  price: number | null;
+  price_from: "book" | "avg" | null;
+  coin_value: number | null;
+}
+
 export interface Overview {
   today: string;
   avg: {
@@ -113,6 +126,7 @@ export interface Overview {
     days: DayProfit[];
   };
   market: MarketSnapshot | null;
+  holdings: Holdings | null;
   bot: {
     running: boolean;
     started_at: string | null;
