@@ -3,8 +3,8 @@ import ChartBox from "@/components/ChartBox.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { ApiError } from "@/api/client";
-import { getAnalysis } from "@/api/endpoints";
-import type { Analysis, HourlyGroup, TierStat } from "@/api/types";
+import { getAnalysis, getHeatmap } from "@/api/endpoints";
+import type { Analysis, Heatmap, HourlyGroup, TierStat } from "@/api/types";
 import { COLOR, categoryAxis, tip, valueAxis } from "@/charts/theme";
 import { useOverviewStore } from "@/stores/overview";
 import { fmt, hourBands, hourRanges, pad, pct, peakDiff } from "@/utils/format";
@@ -14,9 +14,13 @@ import type { EChartsOption } from "echarts";
 import { NButton, NDataTable, NRadioButton, NRadioGroup, NSpin, NTag, type DataTableColumns } from "naive-ui";
 import { computed, h, onMounted, ref, watch } from "vue";
 
+const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
 const overview = useOverviewStore();
 const days = useLocalStorage("jifen_analysis_days", 14);
 const data = ref<Analysis | null>(null);
+const heat = ref<Heatmap | null>(null);
+const hourView = ref<"bars" | "heat">("bars");
 const loading = ref(false);
 const error = ref("");
 const fillSide = ref<"sell_points" | "sell_coin">("sell_points");
@@ -27,14 +31,50 @@ const listCoins = computed(() => overview.data?.strategy.list_coins ?? 10);
 async function load() {
   loading.value = true;
   error.value = "";
+  const span = Number(days.value) || 14;
   try {
-    data.value = await getAnalysis(Number(days.value) || 14);
+    data.value = await getAnalysis(span);
   } catch (err) {
     error.value = err instanceof ApiError && err.status === 503 ? "数据库连不上，分析需要 MySQL 里的快照数据" : "加载失败";
+  }
+  try {
+    heat.value = await getHeatmap(span);
+  } catch {
+    heat.value = null;
   } finally {
     loading.value = false;
   }
 }
+
+const heatmapOption = computed<EChartsOption>(() => {
+  const grid = heat.value?.grid ?? [];
+  const cells: [number, number, number][] = [];
+  grid.forEach((row, weekday) => {
+    row.forEach((n, hour) => cells.push([hour, weekday, n]));
+  });
+  const max = Math.max(heat.value?.max ?? 0, 1);
+  return {
+    grid: { left: 48, right: 16, top: 12, bottom: 28 },
+    tooltip: {
+      ...tip(),
+      formatter(params: unknown) {
+        const p = params as { data?: [number, number, number] };
+        const cell = p.data;
+        if (!cell) return "";
+        return `${WEEKDAYS[cell[1]]} ${pad(cell[0])}:00<br/>成交 ${fmt(cell[2])} 张`;
+      },
+    },
+    xAxis: categoryAxis(Array.from({ length: 24 }, (_, h) => pad(h))),
+    yAxis: { ...categoryAxis(WEEKDAYS), inverse: true },
+    visualMap: {
+      show: false,
+      min: 0,
+      max,
+      inRange: { color: ["#171d15", "#8fbf7a", "#d4b06a"] },
+    },
+    series: [{ type: "heatmap", data: cells, emphasis: { itemStyle: { borderColor: COLOR.text, borderWidth: 1 } } }],
+  };
+});
 
 watch(days, () => void load());
 onMounted(load);
@@ -211,6 +251,18 @@ function tierClass(row: TierStat) {
   <n-spin :show="loading && !data">
     <div v-if="data" class="stack">
       <section-card title="成交时段" :sub="`自己的单按成交时间统计，共 ${data.hourly.sold} 张 · 柱高为每天平均张数`">
+        <template #extra>
+          <n-radio-group v-model:value="hourView" size="small">
+            <n-radio-button value="bars">工作日 / 周末</n-radio-button>
+            <n-radio-button value="heat">7×24</n-radio-button>
+          </n-radio-group>
+        </template>
+        <template v-if="hourView === 'heat'">
+          <chart-box v-if="heat?.total" :option="heatmapOption" height="280px" />
+          <empty-state v-else text="这段时间没有成交记录，热力图是空的。" />
+          <p v-if="heat" class="verdict muted">近 {{ heat.days }} 天成交 {{ fmt(heat.total) }} 张。颜色越亮，这一小时成交越多。</p>
+        </template>
+        <template v-else>
         <div class="legend">
           <span><i class="sw gold" />建议高峰（≥ 平均 {{ data.peak_ratio }} 倍）</span>
           <span><i class="sw mint" />其它小时</span>
@@ -233,6 +285,7 @@ function tierClass(row: TierStat) {
             </template>
           </p>
         </div>
+        </template>
       </section-card>
 
       <section-card

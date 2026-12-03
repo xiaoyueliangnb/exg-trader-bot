@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import BookPanel from "@/components/BookPanel.vue";
+import ChartBox from "@/components/ChartBox.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import Money from "@/components/Money.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import { getMarketHistory, getOpenListings } from "@/api/endpoints";
+import type { BookPoint, ListedRow, OpenListing, PairRow } from "@/api/types";
+import { COLOR, categoryAxis, tip, valueAxis } from "@/charts/theme";
 import { useMarket } from "@/composables/useMarket";
+import { usePolling } from "@/composables/usePolling";
 import { useClockStore } from "@/stores/clock";
 import { useOverviewStore } from "@/stores/overview";
 import { ago, fmt } from "@/utils/format";
 import { dayFee, sideLabel } from "@/utils/profit";
-import type { ListedRow, PairRow } from "@/api/types";
+import type { EChartsOption } from "echarts";
 import { NDataTable, NTabPane, NTabs, type DataTableColumns } from "naive-ui";
-import { computed, h } from "vue";
+import { computed, h, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 const overview = useOverviewStore();
@@ -103,6 +108,55 @@ const formulaColumns: DataTableColumns<PairRow> = [
   { title: "算式", key: "formula", ellipsis: { tooltip: true }, render: (row) => row.formula || "—" },
 ];
 
+const opens = ref<OpenListing[]>([]);
+const history = ref<BookPoint[]>([]);
+const extraError = ref("");
+
+async function loadExtra() {
+  try {
+    const [open, trend] = await Promise.all([getOpenListings(), getMarketHistory(24)]);
+    opens.value = open.items;
+    history.value = trend.points;
+    extraError.value = "";
+  } catch {
+    extraError.value = "在售列表或盘口走势加载失败";
+  }
+}
+
+usePolling(loadExtra, 30_000);
+
+const openColumns: DataTableColumns<OpenListing> = [
+  { title: "方向", key: "kind", render: (row) => (row.kind === "sell_points" ? "卖积分" : "卖交易币") },
+  {
+    title: "数量",
+    key: "qty",
+    render: (row) => (row.kind === "sell_points" ? `${fmt(row.points)} 积分` : `${fmt(row.coins)} 币`),
+  },
+  {
+    title: "标价",
+    key: "price",
+    render: (row) => (row.kind === "sell_points" ? `${fmt(row.coins)} 币` : `${fmt(row.points)} 积分`),
+  },
+  { title: "单价", key: "rate", render: (row) => fmt(row.rate, 1) },
+  { title: "首次看到", key: "first_seen", render: (row) => row.first_seen?.slice(5, 16) || "—" },
+  { title: "单号", key: "id" },
+];
+
+const historyOption = computed<EChartsOption>(() => {
+  const rows = history.value;
+  return {
+    grid: { left: 48, right: 16, top: 28, bottom: 28 },
+    tooltip: tip({ trigger: "axis" }),
+    legend: { textStyle: { color: COLOR.muted }, top: 0 },
+    xAxis: categoryAxis(rows.map((row) => row.ts.slice(11, 16))),
+    yAxis: valueAxis(),
+    series: [
+      { name: "卖积分第一", type: "line", showSymbol: false, data: rows.map((row) => row.points_best), lineStyle: { color: COLOR.gold } },
+      { name: "卖币第一", type: "line", showSymbol: false, data: rows.map((row) => row.coins_best), lineStyle: { color: COLOR.mint } },
+    ],
+  };
+});
+
 const listedEmpty = computed(() =>
   stats.value?.listed
     ? `计数已有 ${fmt(stats.value.listed)} 份，逐笔明细会在下次扫到「我的上架历史」或再成功挂单后补齐。`
@@ -118,6 +172,24 @@ const soldEmpty = computed(() =>
 <template>
   <section-card :title="`实时盘口 · ${listCoins} 币档`" :sub="bookSub">
     <book-panel />
+  </section-card>
+
+  <section-card :title="`${listCoins} 币档盘口走势`" sub="近 24 小时两侧第一价">
+    <p v-if="extraError" class="note bad">{{ extraError }}</p>
+    <chart-box :option="historyOption" height="240px" :empty="history.length === 0" />
+  </section-card>
+
+  <section-card title="当前在售" :sub="`${opens.length} 笔`">
+    <n-data-table
+      v-if="opens.length"
+      size="small"
+      :bordered="false"
+      :columns="openColumns"
+      :data="opens"
+      :pagination="{ pageSize: 10 }"
+      :scroll-x="720"
+    />
+    <empty-state v-else text="现在没有在售的卖积分或卖交易币。" />
   </section-card>
 
   <section-card title="其它数量档" sub="当前这一轮快照，只观察">
@@ -201,5 +273,6 @@ const soldEmpty = computed(() =>
 <style scoped>
 .formula { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .note { margin: 10px 0 0; font-size: 12px; }
+.note.bad { margin: 0 0 8px; color: var(--bad); }
 :deep(.is-current td) { color: var(--gold); }
 </style>

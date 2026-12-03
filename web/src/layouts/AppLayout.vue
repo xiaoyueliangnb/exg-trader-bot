@@ -6,8 +6,9 @@ import { useAuthStore } from "@/stores/auth";
 import { useClockStore } from "@/stores/clock";
 import { useLogsStore } from "@/stores/logs";
 import { useOverviewStore } from "@/stores/overview";
+import { logClass } from "@/utils/logLine";
 import { useMediaQuery } from "@vueuse/core";
-import { NButton, NLayout, NLayoutContent, NLayoutHeader, NLayoutSider, NMenu, NPopconfirm, useMessage, type MenuOption } from "naive-ui";
+import { NButton, NDrawer, NLayout, NLayoutContent, NLayoutHeader, NLayoutSider, NMenu, NPopconfirm, useMessage, type MenuOption } from "naive-ui";
 import { computed, h, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -22,6 +23,8 @@ const message = useMessage();
 const isMobile = useMediaQuery("(max-width: 767px)");
 const collapsed = ref(false);
 const busy = ref(false);
+const drawer = ref(false);
+const recentLogs = computed(() => logs.lines.slice(-20));
 
 usePolling(() => clock.tick(), 1000);
 usePolling(() => overview.pull(), 5000);
@@ -127,7 +130,9 @@ function logout() {
       <n-layout-header class="topbar" bordered>
         <div class="top-left">
           <span v-if="isMobile" class="brand-mini">上架台</span>
-          <status-pill :label="running ? bot?.label || '运行中' : '未运行'" :tone="tone" :countdown="countdown" />
+          <button type="button" class="pill-btn" aria-label="查看最近日志" @click="drawer = true">
+            <status-pill :label="running ? bot?.label || '运行中' : '未运行'" :tone="tone" :countdown="countdown" />
+          </button>
           <span class="meta">
             <template v-if="uptime">{{ uptime }}</template>
             <template v-if="bot?.restarts"> · 自动拉起 {{ bot.restarts }} 次</template>
@@ -160,6 +165,26 @@ function logout() {
       </n-layout-content>
     </n-layout>
   </n-layout>
+  <n-drawer v-model:show="drawer" :width="isMobile ? '100%' : 420" placement="right">
+    <div class="drawer">
+      <h2>最近日志</h2>
+      <p class="drawer-meta">{{ running ? bot?.label || "运行中" : "未运行" }}<template v-if="countdown"> · {{ countdown }}</template></p>
+      <div v-if="recentLogs.length" class="drawer-log">
+        <p v-for="(line, i) in recentLogs" :key="i" :class="logClass(line)">{{ line }}</p>
+      </div>
+      <p v-else class="muted">还没有日志</p>
+      <div class="drawer-actions">
+        <n-button size="small" type="primary" :disabled="busy || running" :loading="busy && !running" @click="start">启动</n-button>
+        <n-popconfirm positive-text="停止" negative-text="取消" @positive-click="stop">
+          <template #trigger>
+            <n-button size="small" type="error" ghost :disabled="busy || !running">停止</n-button>
+          </template>
+          停止后自动上架会停下，已经挂出的单不会撤回。
+        </n-popconfirm>
+        <n-button size="small" quaternary @click="onMenu('logs'); drawer = false">全部日志</n-button>
+      </div>
+    </div>
+  </n-drawer>
   <nav v-if="isMobile" class="tabbar" aria-label="页面">
     <router-link v-for="item in tabs" :key="item.name" :to="{ name: item.name }" :class="{ act: active === item.name }">
       {{ item.label }}
@@ -184,6 +209,26 @@ function logout() {
 }
 
 .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pill-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.pill-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.drawer { padding: 20px 16px; }
+.drawer h2 { margin: 0; font-size: 16px; }
+.drawer-meta { margin: 6px 0 12px; color: var(--muted); font-size: 12px; }
+.drawer-log {
+  max-height: calc(100vh - 180px);
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.drawer-log p { margin: 0 0 6px; word-break: break-all; }
+.drawer-actions { display: flex; gap: 8px; margin-top: 16px; }
 .brand-mini { font-weight: 650; }
 .meta {
   color: var(--muted);

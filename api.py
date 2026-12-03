@@ -24,8 +24,11 @@ from db import (
     load_avg_latest,
     load_day_detail,
     load_dotenv,
+    load_fill_heatmap,
+    load_market_history,
     load_market_latest,
     load_open_exposure,
+    load_open_listings,
     load_profit,
 )
 from jifen import (
@@ -301,6 +304,27 @@ def overview() -> dict:
             "min_profit_per_coin": MIN_PROFIT_PER_COIN,
             "front_depth": FRONT_DEPTH,
         },
+    }
+
+
+@app.get("/api/listings/open")
+def listings_open() -> dict:
+    return {"items": load_open_listings()}
+
+
+@app.get("/api/fills/heatmap")
+def fills_heatmap(days: int = 14) -> dict:
+    days = max(1, min(int(days), 365))
+    return load_fill_heatmap(days)
+
+
+@app.get("/api/market/history")
+def market_history(hours: int = 24) -> dict:
+    hours = max(1, min(int(hours), 24 * 14))
+    return {
+        "hours": hours,
+        "coins": LIST_COINS,
+        "points": load_market_history(hours, LIST_COINS),
     }
 
 

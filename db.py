@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -632,6 +632,117 @@ def load_open_exposure() -> dict:
     finally:
         conn.close()
     return out
+
+
+def load_open_listings() -> list[dict]:
+    """当前在售的卖积分、卖交易币。"""
+    conn = _connect()
+    if conn is None:
+        return []
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT listing_id, kind, coins, points, rate, first_seen "
+                "FROM listing_track WHERE status = 'open' "
+                "AND kind IN ('sell_points', 'sell_coin') "
+                "ORDER BY first_seen IS NULL, first_seen, listing_id"
+            )
+            rows = cur.fetchall() or []
+        items = []
+        for row in rows:
+            seen = row.get("first_seen")
+            items.append(
+                {
+                    "id": str(row["listing_id"]),
+                    "kind": row["kind"],
+                    "coins": int(row["coins"] or 0),
+                    "points": int(row["points"] or 0),
+                    "rate": float(row["rate"] or 0),
+                    "first_seen": str(seen) if seen else None,
+                }
+            )
+        return items
+    except Exception as exc:
+        _warn(f"读在售列表失败（{exc}）")
+        return []
+    finally:
+        conn.close()
+
+
+def load_fill_heatmap(days: int) -> dict:
+    """已成交单按周一到周日、0–23 点计数。"""
+    since = datetime.now() - timedelta(days=days)
+    grid = [[0 for _ in range(24)] for _ in range(7)]
+    conn = _connect()
+    if conn is None:
+        return {"days": days, "since": since.strftime("%Y-%m-%d %H:%M:%S"), "grid": grid, "max": 0, "total": 0}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT WEEKDAY(closed_at) AS wd, HOUR(closed_at) AS hr, COUNT(*) AS n "
+                "FROM listing_track WHERE status = 'sold' AND closed_at IS NOT NULL "
+                "AND closed_at >= %s GROUP BY wd, hr",
+                (since,),
+            )
+            rows = cur.fetchall() or []
+        total = 0
+        peak = 0
+        for row in rows:
+            wd, hr = int(row["wd"]), int(row["hr"])
+            n = int(row["n"] or 0)
+            if 0 <= wd <= 6 and 0 <= hr <= 23:
+                grid[wd][hr] = n
+                total += n
+                peak = max(peak, n)
+        return {
+            "days": days,
+            "since": since.strftime("%Y-%m-%d %H:%M:%S"),
+            "grid": grid,
+            "max": peak,
+            "total": total,
+        }
+    except Exception as exc:
+        _warn(f"读成交热力图失败（{exc}）")
+        return {"days": days, "since": since.strftime("%Y-%m-%d %H:%M:%S"), "grid": grid, "max": 0, "total": 0}
+    finally:
+        conn.close()
+
+
+def load_market_history(hours: int, coins: int) -> list[dict]:
+    """某档两侧盘口第一价。"""
+    since = datetime.now() - timedelta(hours=hours)
+    conn = _connect()
+    if conn is None:
+        return []
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT ts, payload_json FROM market_snapshot WHERE ts >= %s ORDER BY ts",
+                (since,),
+            )
+            rows = cur.fetchall() or []
+        key = str(coins)
+        points = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            sell_points = (payload.get("points_book") or {}).get(key) or {}
+            sell_coins = (payload.get("coins_book") or {}).get(key) or {}
+            points.append(
+                {
+                    "ts": str(row["ts"]),
+                    "points_best": sell_points.get("best"),
+                    "coins_best": sell_coins.get("best"),
+                }
+            )
+        return points
+    except Exception as exc:
+        _warn(f"读盘口走势失败（{exc}）")
+        return []
+    finally:
+        conn.close()
 
 
 def load_market_latest() -> Optional[dict]:

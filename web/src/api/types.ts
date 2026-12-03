@@ -190,6 +190,35 @@ export interface FillSlot {
   mean: number | null;
 }
 
+export interface OpenListing {
+  id: string;
+  kind: "sell_points" | "sell_coin";
+  coins: number;
+  points: number;
+  rate: number;
+  first_seen: string | null;
+}
+
+export interface Heatmap {
+  days: number;
+  since: string;
+  grid: number[][];
+  max: number;
+  total: number;
+}
+
+export interface BookPoint {
+  ts: string;
+  points_best: number | null;
+  coins_best: number | null;
+}
+
+export interface MarketHistory {
+  hours: number;
+  coins: number;
+  points: BookPoint[];
+}
+
 export interface HourlyGroup {
   days: number;
   per_day: number[];
