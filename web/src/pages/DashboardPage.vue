@@ -68,7 +68,7 @@ const spark = computed<EChartsOption>(() => {
         smooth: true,
         symbol: "none",
         lineStyle: { color: COLOR.gold, width: 2 },
-        areaStyle: { color: "rgba(212, 176, 106, 0.16)" },
+        areaStyle: { color: "rgba(56, 139, 253, 0.15)" },
       },
     ],
   };

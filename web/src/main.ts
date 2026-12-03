@@ -7,6 +7,8 @@ import App from "./App.vue";
 import "./charts/register";
 import "./styles/tokens.css";
 
+document.documentElement.dataset.theme = localStorage.getItem("jifen_theme") === "light" ? "light" : "dark";
+
 if (location.hash === "#analysis" || location.hash === "#/analysis") {
   history.replaceState(null, "", "/analysis");
 }

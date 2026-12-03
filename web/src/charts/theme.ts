@@ -1,12 +1,33 @@
-export const COLOR = {
-  gold: "#d4b06a",
-  mint: "#8fbf7a",
-  bad: "#c45c4a",
-  muted: "#8b947c",
-  line: "#2c3826",
-  panel: "#1c2419",
-  text: "#e7eadf",
+import { reactive } from "vue";
+
+const palettes = {
+  dark: {
+    gold: "#4493f8",
+    mint: "#3fb950",
+    bad: "#f85149",
+    muted: "#8b949e",
+    line: "#30363d",
+    panel: "#161b22",
+    text: "#e6edf3",
+    heat0: "#0d1117",
+  },
+  light: {
+    gold: "#0969da",
+    mint: "#1a7f37",
+    bad: "#d1242f",
+    muted: "#656d76",
+    line: "#d0d7de",
+    panel: "#ffffff",
+    text: "#1f2328",
+    heat0: "#f6f8fa",
+  },
 };
+
+export const COLOR = reactive({ ...palettes.dark });
+
+export function applyChartColors(mode: "dark" | "light") {
+  Object.assign(COLOR, palettes[mode]);
+}
 
 export function tip(extra: Record<string, unknown> = {}) {
   return {

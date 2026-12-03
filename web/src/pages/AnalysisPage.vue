@@ -70,7 +70,7 @@ const heatmapOption = computed<EChartsOption>(() => {
       show: false,
       min: 0,
       max,
-      inRange: { color: ["#171d15", "#8fbf7a", "#d4b06a"] },
+      inRange: { color: [COLOR.heat0, COLOR.mint, COLOR.gold] },
     },
     series: [{ type: "heatmap", data: cells, emphasis: { itemStyle: { borderColor: COLOR.text, borderWidth: 1 } } }],
   };
@@ -116,7 +116,7 @@ function hourlyOption(group: HourlyGroup): EChartsOption {
         markArea: bands.length
           ? {
               silent: true,
-              itemStyle: { color: "rgba(212, 176, 106, 0.12)" },
+              itemStyle: { color: "rgba(56, 139, 253, 0.15)" },
               data: bands.map(([a, b]) => [{ xAxis: pad(a) }, { xAxis: pad(Math.max(a, b - 1)) }]),
             }
           : undefined,
@@ -343,7 +343,7 @@ function tierClass(row: TierStat) {
 .sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 .sw.gold { background: var(--gold); }
 .sw.mint { background: var(--mint); opacity: 0.7; }
-.sw.area { background: rgba(212, 176, 106, 0.18); border: 1px dashed rgba(212, 176, 106, 0.6); }
+.sw.area { background: var(--accent-soft); border: 1px dashed var(--accent); }
 .block + .block { margin-top: 18px; }
 .head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
 .verdict { margin: 8px 0 0; font-size: 13px; line-height: 1.7; }

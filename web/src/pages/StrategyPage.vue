@@ -84,7 +84,7 @@ dd { margin: 0; }
   font-style: normal;
   font-size: 11px;
 }
-.hours i.peak { background: rgba(212, 176, 106, 0.22); color: var(--gold); border-color: rgba(212, 176, 106, 0.5); }
+.hours i.peak { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
 @media (max-width: 720px) {
   .params, .rules { grid-template-columns: 1fr; gap: 2px; }

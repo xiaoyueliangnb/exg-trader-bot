@@ -1,63 +1,85 @@
 import type { GlobalThemeOverrides } from "naive-ui";
+import type { ThemeMode } from "@/stores/theme";
 
-export const themeOverrides: GlobalThemeOverrides = {
-  common: {
-    primaryColor: "#d4b06a",
-    primaryColorHover: "#e2c48a",
-    primaryColorPressed: "#c19b4e",
-    primaryColorSuppl: "#d4b06a",
-    successColor: "#8fbf7a",
-    warningColor: "#d08a5a",
-    errorColor: "#c45c4a",
-    infoColor: "#d4b06a",
-    bodyColor: "#10140f",
-    cardColor: "#1c2419",
-    modalColor: "#1c2419",
-    popoverColor: "#1c2419",
-    tableColor: "#1c2419",
-    inputColor: "#171d15",
-    borderColor: "#2c3826",
-    dividerColor: "#2c3826",
-    hoverColor: "rgba(212, 176, 106, 0.08)",
-    textColor1: "#e7eadf",
-    textColor2: "#c9d0bc",
-    textColor3: "#8b947c",
-    fontFamily: '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
-    borderRadius: "6px",
-    borderRadiusSmall: "4px",
-  },
-  Button: {
-    textColorPrimary: "#1a1408",
-    textColorHoverPrimary: "#1a1408",
-    textColorPressedPrimary: "#1a1408",
-    textColorFocusPrimary: "#1a1408",
-    textColorDisabledPrimary: "#1a1408",
-  },
-  Layout: {
-    color: "#10140f",
-    siderColor: "#171d15",
-    headerColor: "#10140f",
-    siderBorderColor: "#2c3826",
-    headerBorderColor: "#2c3826",
-  },
-  Menu: {
-    itemTextColor: "#c9d0bc",
-    itemIconColor: "#8b947c",
-    itemTextColorHover: "#e7eadf",
-    itemIconColorHover: "#e7eadf",
-    itemTextColorActive: "#d4b06a",
-    itemTextColorActiveHover: "#d4b06a",
-    itemIconColorActive: "#d4b06a",
-    itemIconColorActiveHover: "#d4b06a",
-    itemColorHover: "rgba(212, 176, 106, 0.08)",
-    itemColorActive: "rgba(212, 176, 106, 0.14)",
-    itemColorActiveHover: "rgba(212, 176, 106, 0.18)",
-  },
-  DataTable: {
-    thColor: "#171d15",
-    tdColor: "#1c2419",
-    tdColorHover: "#222b1e",
-    borderColor: "#2c3826",
-    thTextColor: "#8b947c",
-  },
-};
+const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif';
+
+function overrides(mode: ThemeMode): GlobalThemeOverrides {
+  const dark = mode === "dark";
+  const accent = dark ? "#4493f8" : "#0969da";
+  const accentHover = dark ? "#58a6ff" : "#0860ca";
+  const accentPressed = dark ? "#1f6feb" : "#0550ae";
+  const bg = dark ? "#0d1117" : "#ffffff";
+  const bg2 = dark ? "#010409" : "#f6f8fa";
+  const panel = dark ? "#161b22" : "#ffffff";
+  const line = dark ? "#30363d" : "#d0d7de";
+  const text = dark ? "#e6edf3" : "#1f2328";
+  const text2 = dark ? "#c9d1d9" : "#24292f";
+  const muted = dark ? "#8b949e" : "#656d76";
+  const hover = dark ? "rgba(56, 139, 253, 0.12)" : "rgba(9, 105, 218, 0.08)";
+  const active = dark ? "rgba(56, 139, 253, 0.15)" : "rgba(9, 105, 218, 0.1)";
+  return {
+    common: {
+      primaryColor: accent,
+      primaryColorHover: accentHover,
+      primaryColorPressed: accentPressed,
+      primaryColorSuppl: accent,
+      successColor: dark ? "#3fb950" : "#1a7f37",
+      warningColor: dark ? "#d29922" : "#9a6700",
+      errorColor: dark ? "#f85149" : "#d1242f",
+      infoColor: accent,
+      bodyColor: bg,
+      cardColor: panel,
+      modalColor: panel,
+      popoverColor: panel,
+      tableColor: panel,
+      inputColor: bg2,
+      borderColor: line,
+      dividerColor: line,
+      hoverColor: hover,
+      textColor1: text,
+      textColor2: text2,
+      textColor3: muted,
+      fontFamily: font,
+      borderRadius: "6px",
+      borderRadiusSmall: "4px",
+    },
+    Button: {
+      textColorPrimary: "#ffffff",
+      textColorHoverPrimary: "#ffffff",
+      textColorPressedPrimary: "#ffffff",
+      textColorFocusPrimary: "#ffffff",
+      textColorDisabledPrimary: "#ffffff",
+    },
+    Layout: {
+      color: bg,
+      siderColor: bg2,
+      headerColor: bg,
+      siderBorderColor: line,
+      headerBorderColor: line,
+    },
+    Menu: {
+      itemTextColor: text2,
+      itemIconColor: muted,
+      itemTextColorHover: text,
+      itemIconColorHover: text,
+      itemTextColorActive: accent,
+      itemTextColorActiveHover: accent,
+      itemIconColorActive: accent,
+      itemIconColorActiveHover: accent,
+      itemColorHover: hover,
+      itemColorActive: active,
+      itemColorActiveHover: active,
+    },
+    DataTable: {
+      thColor: dark ? "#161b22" : "#f6f8fa",
+      tdColor: panel,
+      tdColorHover: dark ? "#1c2128" : "#f6f8fa",
+      borderColor: line,
+      thTextColor: muted,
+    },
+  };
+}
+
+export function themeOverrides(mode: ThemeMode): GlobalThemeOverrides {
+  return overrides(mode);
+}

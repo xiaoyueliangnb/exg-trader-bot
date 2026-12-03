@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import StatusPill from "@/components/StatusPill.vue";
+import ThemeToggle from "@/components/ThemeToggle.vue";
 import { useBotPhase } from "@/composables/useBotPhase";
 import { usePolling } from "@/composables/usePolling";
 import { useAuthStore } from "@/stores/auth";
@@ -140,6 +141,7 @@ function logout() {
           </span>
         </div>
         <div class="actions">
+          <theme-toggle />
           <n-button v-if="isMobile" size="small" quaternary :type="active === 'strategy' ? 'primary' : 'default'" @click="onMenu('strategy')">
             策略
           </n-button>

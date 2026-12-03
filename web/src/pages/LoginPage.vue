@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeToggle from "@/components/ThemeToggle.vue";
 import { useAuthStore } from "@/stores/auth";
 import { NButton, NInput } from "naive-ui";
 import { ref } from "vue";
@@ -32,6 +33,7 @@ async function submit() {
 
 <template>
   <div class="wrap">
+    <div class="corner"><theme-toggle /></div>
     <form class="card" @submit.prevent="submit">
       <p class="kicker">list.darkrp.cn</p>
       <h1>积分商城上架台</h1>
@@ -51,6 +53,8 @@ async function submit() {
   justify-content: center;
   padding: 24px;
 }
+
+.corner { position: fixed; top: 16px; right: 16px; }
 
 .card {
   width: min(380px, 100%);
